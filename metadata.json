@@ -1,0 +1,8 @@
+{
+  "name": "FLUXORA",
+  "description": "Every Format. One Intelligent Workspace. An intelligent platform for file conversion, compression, enhancement and media transformation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

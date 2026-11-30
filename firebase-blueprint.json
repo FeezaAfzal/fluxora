@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile root document for ownership verification and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Display name of the user."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 254,
+          "description": "Verified email address of the user."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User workspace preferences including theme, default compression/conversion settings, and tool lists.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "maxLength": 10
+        },
+        "defaultImageFormat": {
+          "type": "string",
+          "enum": ["webp", "png", "jpg", "avif", "tiff"],
+          "maxLength": 10
+        },
+        "defaultImageQuality": {
+          "type": "number",
+          "description": "Quality percentage between 1 and 100."
+        },
+        "autoDeleteAfterDownload": {
+          "type": "boolean"
+        },
+        "retentionMinutes": {
+          "type": "number",
+          "description": "Temporary storage retention window in minutes (5 to 1440)."
+        },
+        "favoriteToolIds": {
+          "type": "array",
+          "description": "Up to 50 favorited tool IDs."
+        },
+        "recentToolIds": {
+          "type": "array",
+          "description": "Up to 20 recently used tool IDs."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "theme",
+        "defaultImageFormat",
+        "defaultImageQuality",
+        "autoDeleteAfterDownload",
+        "retentionMinutes",
+        "favoriteToolIds",
+        "recentToolIds",
+        "updatedAt"
+      ]
+    },
+    "ProcessingHistoryItem": {
+      "title": "ProcessingHistoryItem",
+      "description": "Immutable record of a genuine file processing job executed by the user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "documents",
+            "images",
+            "audio",
+            "ai-voice",
+            "video",
+            "ai-enhancement",
+            "utilities"
+          ],
+          "maxLength": 32
+        },
+        "sourceFileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "sourceFormat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "outputFormat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "originalSizeBytes": {
+          "type": "number"
+        },
+        "outputSizeBytes": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "failed"],
+          "maxLength": 16
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "toolId",
+        "toolName",
+        "category",
+        "sourceFileName",
+        "sourceFormat",
+        "outputFormat",
+        "originalSizeBytes",
+        "outputSizeBytes",
+        "status",
+        "durationMs",
+        "createdAt"
+      ]
+    },
+    "SavedFileMetadata": {
+      "title": "SavedFileMetadata",
+      "description": "Metadata for active processed files stored in ephemeral workspace storage.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "documents",
+            "images",
+            "audio",
+            "ai-voice",
+            "video",
+            "ai-enhancement",
+            "utilities"
+          ],
+          "maxLength": 32
+        },
+        "expiresAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "fileName",
+        "format",
+        "mimeType",
+        "sizeBytes",
+        "toolId",
+        "category",
+        "expiresAtMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user root profile document containing PII restricted strictly to owner."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User workspace preferences and favorites/recents lists."
+    },
+    "/users/{userId}/history/{jobId}": {
+      "schema": { "$ref": "#/entities/ProcessingHistoryItem" },
+      "description": "User processing job history log."
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/SavedFileMetadata" },
+      "description": "Metadata for active processed output files in user workspace."
+    }
+  }
+}

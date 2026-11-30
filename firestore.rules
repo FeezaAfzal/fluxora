@@ -1,0 +1,247 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidToolId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat.size() <= 32 &&
+        cat in ['documents', 'images', 'audio', 'ai-voice', 'video', 'ai-enhancement', 'utilities'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPreferences(data) {
+      return data.keys().hasAll([
+          'userId', 'theme', 'defaultImageFormat', 'defaultImageQuality',
+          'autoDeleteAfterDownload', 'retentionMinutes', 'favoriteToolIds',
+          'recentToolIds', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'theme', 'defaultImageFormat', 'defaultImageQuality',
+          'autoDeleteAfterDownload', 'retentionMinutes', 'favoriteToolIds',
+          'recentToolIds', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.theme is string && data.theme.size() <= 10 && data.theme in ['dark', 'light'] &&
+        data.defaultImageFormat is string && data.defaultImageFormat.size() <= 10 &&
+          data.defaultImageFormat in ['webp', 'png', 'jpg', 'avif', 'tiff'] &&
+        data.defaultImageQuality is number && data.defaultImageQuality >= 1 && data.defaultImageQuality <= 100 &&
+        data.autoDeleteAfterDownload is bool &&
+        data.retentionMinutes is number && data.retentionMinutes >= 5 && data.retentionMinutes <= 1440 &&
+        data.favoriteToolIds is list && data.favoriteToolIds.size() <= 50 &&
+          (data.favoriteToolIds.size() == 0 || (data.favoriteToolIds[0] is string && data.favoriteToolIds[0].size() <= 64)) &&
+        data.recentToolIds is list && data.recentToolIds.size() <= 20 &&
+          (data.recentToolIds.size() == 0 || (data.recentToolIds[0] is string && data.recentToolIds[0].size() <= 64)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProcessingHistoryItem(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'toolId', 'toolName', 'category', 'sourceFileName',
+          'sourceFormat', 'outputFormat', 'originalSizeBytes', 'outputSizeBytes',
+          'status', 'durationMs', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'toolId', 'toolName', 'category', 'sourceFileName',
+          'sourceFormat', 'outputFormat', 'originalSizeBytes', 'outputSizeBytes',
+          'status', 'errorMessage', 'durationMs', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isValidToolId(data.toolId) &&
+        data.toolName is string && data.toolName.size() >= 1 && data.toolName.size() <= 120 &&
+        isValidCategory(data.category) &&
+        data.sourceFileName is string && data.sourceFileName.size() >= 1 && data.sourceFileName.size() <= 255 &&
+        data.sourceFormat is string && data.sourceFormat.size() >= 1 && data.sourceFormat.size() <= 16 &&
+        data.outputFormat is string && data.outputFormat.size() >= 1 && data.outputFormat.size() <= 16 &&
+        data.originalSizeBytes is number && data.originalSizeBytes >= 0 &&
+        data.outputSizeBytes is number && data.outputSizeBytes >= 0 &&
+        data.status is string && data.status.size() <= 16 && data.status in ['completed', 'failed'] &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+        data.durationMs is number && data.durationMs >= 0 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSavedFileMetadata(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'fileName', 'format', 'mimeType', 'sizeBytes',
+          'toolId', 'category', 'expiresAtMs', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'fileName', 'format', 'mimeType', 'sizeBytes',
+          'toolId', 'category', 'expiresAtMs', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+        data.format is string && data.format.size() >= 1 && data.format.size() <= 16 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 128 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 &&
+        isValidToolId(data.toolId) &&
+        isValidCategory(data.category) &&
+        data.expiresAtMs is number && data.expiresAtMs >= 0 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // User profile root (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+
+      allow delete: if isVerified() && isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Workspace preferences
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(prefId) && hasValidParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(prefId) &&
+          prefId == 'workspace' &&
+          isValidUserPreferences(incoming()) &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+
+        allow update: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(prefId) &&
+          prefId == 'workspace' &&
+          isValidUserPreferences(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'theme', 'defaultImageFormat', 'defaultImageQuality',
+              'autoDeleteAfterDownload', 'retentionMinutes', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['favoriteToolIds', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['recentToolIds', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(prefId);
+      }
+
+      // Subcollection: Processing history (immutable outcome once created)
+      match /history/{jobId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(jobId) && hasValidParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(jobId) &&
+          incoming().id == jobId &&
+          isValidProcessingHistoryItem(incoming()) &&
+          incoming().createdAt == request.time &&
+          hasValidParentUser(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(jobId);
+      }
+
+      // Subcollection: Active workspace file metadata
+      match /files/{fileId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(fileId) && hasValidParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(fileId) &&
+          incoming().id == fileId &&
+          isValidSavedFileMetadata(incoming()) &&
+          incoming().createdAt == request.time &&
+          hasValidParentUser(userId);
+
+        allow update: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(fileId) &&
+          isValidSavedFileMetadata(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          hasValidParentUser(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'expiresAtMs']);
+
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(fileId);
+      }
+    }
+  }
+}
